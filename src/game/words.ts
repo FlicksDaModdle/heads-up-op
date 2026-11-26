@@ -52,3 +52,40 @@ export function updateSeen(
   if ([...deckWords].every((w) => next.has(w))) return [...new Set(shown)];
   return [...next];
 }
+
+/** Longest a mixed round's word list gets; no round gets through more. */
+export const MIX_LIMIT = 200;
+
+/**
+ * Deals a round from several decks. Each card comes from a deck picked at
+ * random, so every category is equally likely however big it is. Within a
+ * deck, unseen words come first, as in dealOrder. A word that is in more
+ * than one deck is dealt once.
+ */
+export function dealMix<D extends { id: string; words: readonly string[] }>(
+  decks: readonly D[],
+  seen: Readonly<Record<string, readonly string[]>>,
+  random: () => number = Math.random,
+  limit = MIX_LIMIT,
+): { word: string; deck: D }[] {
+  const queues = decks.map((deck) => ({
+    deck,
+    words: dealOrder(deck.words, new Set(seen[deck.id] ?? []), random),
+  }));
+  const used = new Set<string>();
+  const out: { word: string; deck: D }[] = [];
+  while (out.length < limit && queues.length > 0) {
+    const i = Math.floor(random() * queues.length);
+    const q = queues[i];
+    const word = q.words.shift();
+    if (word === undefined) {
+      queues.splice(i, 1);
+      continue;
+    }
+    const key = word.toLowerCase();
+    if (used.has(key)) continue;
+    used.add(key);
+    out.push({ word, deck: q.deck });
+  }
+  return out;
+}

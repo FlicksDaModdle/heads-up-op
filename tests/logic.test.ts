@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import { builtInDecks } from '../src/game/decks.ts';
 import { moreDecks } from '../src/game/moreDecks.ts';
 import { TiltDetector } from '../src/game/tilt.ts';
-import { dealOrder, parseWords, shuffle, updateSeen } from '../src/game/words.ts';
+import { pickedMix, randomMix } from '../src/game/mix.ts';
+import { dealMix, dealOrder, MIX_LIMIT, parseWords, shuffle, updateSeen } from '../src/game/words.ts';
 
 // No smoothing, so each sample maps directly to the filtered value.
 const detector = () => new TiltDetector({ smoothing: 1 });
@@ -144,6 +145,64 @@ test('a few rounds through a big deck never repeat a word', () => {
     }
     seen = updateSeen(deck.words, seen, shown);
   }
+});
+
+/** Repeatable pseudo-random numbers, so mix tests are deterministic. */
+const seeded = (seed: number) => () => {
+  seed = (seed * 1103515245 + 12345) % 2 ** 31;
+  return seed / 2 ** 31;
+};
+
+const mini = (id: string, words: string[]) => ({ id, words });
+
+test('dealMix deals every word of every deck once, tagged with its deck', () => {
+  const a = mini('a', ['a1', 'a2', 'a3']);
+  const b = mini('b', ['b1', 'b2']);
+  const cards = dealMix([a, b], {}, seeded(1));
+  assert.deepEqual(cards.map((c) => c.word).sort(), ['a1', 'a2', 'a3', 'b1', 'b2']);
+  for (const c of cards) assert.equal(c.deck, c.word.startsWith('a') ? a : b);
+});
+
+test('dealMix deals a word shared by two decks only once', () => {
+  const cards = dealMix([mini('a', ['Bowling', 'x']), mini('b', ['bowling', 'y'])], {}, seeded(2));
+  assert.equal(cards.filter((c) => c.word.toLowerCase() === 'bowling').length, 1);
+  assert.equal(cards.length, 3);
+});
+
+test('dealMix keeps unseen words first within each deck', () => {
+  const a = mini('a', ['a1', 'a2', 'a3', 'a4']);
+  const b = mini('b', ['b1', 'b2', 'b3', 'b4']);
+  const cards = dealMix([a, b], { a: ['a1', 'a2'], b: ['b3'] }, seeded(3));
+  const fromA = cards.filter((c) => c.deck === a).map((c) => c.word);
+  const fromB = cards.filter((c) => c.deck === b).map((c) => c.word);
+  assert.deepEqual(fromA.slice(0, 2).sort(), ['a3', 'a4']);
+  assert.equal(fromB.at(-1), 'b3');
+});
+
+test('dealMix picks categories evenly, whatever their size', () => {
+  const big = mini('big', Array.from({ length: 1000 }, (_, i) => `big${i}`));
+  const small = mini('small', Array.from({ length: 1000 }, (_, i) => `s${i}`).slice(0, 100));
+  const cards = dealMix([big, small], {}, seeded(4)).slice(0, 100);
+  const fromSmall = cards.filter((c) => c.deck === small).length;
+  assert.ok(fromSmall > 30 && fromSmall < 70, `${fromSmall} of 100 from the small deck`);
+});
+
+test('a random mix of every deck spreads across many categories', () => {
+  const all = [...builtInDecks, ...moreDecks];
+  const mix = randomMix(all);
+  assert.equal(mix.members?.length, all.length);
+  const cards = dealMix(mix.members!, {}, seeded(5));
+  assert.equal(cards.length, MIX_LIMIT);
+  assert.ok(new Set(cards.slice(0, 40).map((c) => c.deck.id)).size >= 25);
+  assert.equal(new Set(cards.map((c) => c.word.toLowerCase())).size, cards.length);
+});
+
+test('pickedMix names short mixes after their decks', () => {
+  const [a, b, c] = builtInDecks;
+  assert.equal(pickedMix([a, b]).name, `${a.name} + ${b.name}`);
+  assert.equal(pickedMix([a, b, c]).name, '3 Deck Mix');
+  const words = pickedMix([a, b]).words;
+  assert.equal(new Set(words.map((w) => w.toLowerCase())).size, words.length);
 });
 
 import { CHAR_WIDTH, fitText, LINE_HEIGHT } from '../src/game/fitText.ts';

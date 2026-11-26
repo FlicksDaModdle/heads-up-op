@@ -10,6 +10,10 @@ on screen.
 
 81 built-in decks (8 under My Decks, 73 more under More Decks), plus **your own decks**: tap **Make Your Own Deck!**,
 name it, and type or paste words (one per line, or comma-separated).
+Can't decide? Under **Mix It Up**, **Random Mix** deals every card from a
+random deck, and **Pick Decks** lets you tap two or more decks to play them
+mixed together. In a mix, each card shows which deck it came from.
+
 Every deck has about 75 words, and the game remembers which words each deck
 has shown: unseen words come first, so repeats only start once you've been
 through the whole deck.

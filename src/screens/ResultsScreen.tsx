@@ -11,11 +11,14 @@ import { colors, fonts } from '../theme';
 export function ResultsScreen({
   deck,
   results,
+  categoryOf,
   onPlayAgain,
   onHome,
 }: {
   deck: Deck;
   results: CardResult[];
+  /** For a mix: the deck each word came from. */
+  categoryOf?: (word: string) => string | undefined;
   onPlayAgain: () => void;
   onHome: () => void;
 }) {
@@ -44,6 +47,7 @@ export function ResultsScreen({
               color={r.correct ? colors.correct : 'rgba(255,255,255,0.35)'}
             />
             <Text style={[styles.word, !r.correct && styles.missed]}>{r.word}</Text>
+            {categoryOf && <Text style={styles.category}>{categoryOf(r.word)}</Text>}
           </View>
         ))}
       </ScrollView>
@@ -90,6 +94,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
   word: { fontFamily: fonts.black, fontSize: 21, color: colors.white, flex: 1 },
+  category: { fontFamily: fonts.bold, fontSize: 14, color: 'rgba(255,255,255,0.7)' },
   missed: { color: 'rgba(255,255,255,0.45)', fontFamily: fonts.bold },
   actions: {
     flexDirection: 'row',

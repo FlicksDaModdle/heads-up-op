@@ -16,6 +16,8 @@ export type Deck = {
   badge?: 'NEW' | 'POPULAR';
   /** Set for decks the player wrote. */
   custom?: boolean;
+  /** Set for a mix: the decks its cards are dealt from. */
+  members?: Deck[];
 };
 
 export type CardResult = { word: string; correct: boolean };

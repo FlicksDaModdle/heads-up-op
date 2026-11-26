@@ -26,6 +26,7 @@ import {
   loadSettings,
   saveSettings,
   type CustomDeck,
+  type Dealt,
 } from './src/game/storage';
 import type { CardResult, Deck, RoundSummary, Settings } from './src/game/types';
 import { EditorScreen } from './src/screens/EditorScreen';
@@ -41,8 +42,8 @@ const useNative = Platform.OS !== 'web';
 
 type Route =
   | { name: 'home' }
-  | { name: 'game'; deck: Deck; words: string[]; round: number }
-  | { name: 'results'; deck: Deck; results: CardResult[] }
+  | { name: 'game'; deck: Deck; dealt: Dealt; round: number }
+  | { name: 'results'; deck: Deck; dealt: Dealt; results: CardResult[] }
   | { name: 'editor'; existing?: CustomDeck };
 
 export default function App() {
@@ -125,15 +126,16 @@ export default function App() {
   }, [route.name, go]);
 
   const play = async (deck: Deck) => {
-    const words = await dealWords(deck);
-    go({ name: 'game', deck, words, round: Date.now() });
+    const dealt = await dealWords(deck);
+    go({ name: 'game', deck, dealt, round: Date.now() });
   };
 
-  const finishRound = async (deck: Deck, results: CardResult[]) => {
-    go({ name: 'results', deck, results });
+  const finishRound = async (deck: Deck, dealt: Dealt, results: CardResult[]) => {
+    go({ name: 'results', deck, dealt, results });
     await markSeen(
       deck,
       results.map((r) => r.word),
+      dealt.from,
     ).catch(() => {});
     await addRound({
       deckName: deck.name,
@@ -170,17 +172,19 @@ export default function App() {
         <GameScreen
           key={route.round}
           deck={route.deck}
-          words={route.words}
+          words={route.dealt.words}
+          categoryOf={categoryOf(route.dealt)}
           roundSeconds={settings.roundSeconds}
           haptics={settings.haptics}
           onQuit={() => go({ name: 'home' })}
-          onFinish={(results) => finishRound(route.deck, results)}
+          onFinish={(results) => finishRound(route.deck, route.dealt, results)}
         />
       )}
       {route.name === 'results' && (
         <ResultsScreen
           deck={route.deck}
           results={route.results}
+          categoryOf={categoryOf(route.dealt)}
           onPlayAgain={() => play(route.deck)}
           onHome={() => setRoute({ name: 'home' })}
         />
@@ -206,4 +210,10 @@ export default function App() {
       />
     </SafeAreaProvider>
   );
+}
+
+/** For a mix, names the deck each word came from. */
+function categoryOf(dealt: Dealt): ((word: string) => string | undefined) | undefined {
+  const from = dealt.from;
+  return from && ((word) => from.get(word)?.name);
 }

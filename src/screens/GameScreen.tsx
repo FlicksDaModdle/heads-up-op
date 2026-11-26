@@ -31,6 +31,7 @@ const TIMES_UP_MS = 1500;
 export function GameScreen({
   deck,
   words,
+  categoryOf,
   roundSeconds,
   haptics,
   onQuit,
@@ -39,6 +40,8 @@ export function GameScreen({
   deck: Deck;
   /** Play order for this round (unseen words first). */
   words: string[];
+  /** For a mix: the deck a word came from, shown under the card. */
+  categoryOf?: (word: string) => string | undefined;
   roundSeconds: number;
   haptics: boolean;
   onQuit: () => void;
@@ -220,6 +223,7 @@ export function GameScreen({
   };
 
   const showTimer = phase === 'playing' || phase === 'feedback';
+  const category = phase === 'playing' ? categoryOf?.(words[index]) : undefined;
   const warning = secondsLeft <= WARN_FROM;
   const clockText = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`;
 
@@ -250,6 +254,14 @@ export function GameScreen({
           {phase === 'ready' && (
             <Text style={[styles.hint, { bottom: insets.bottom + 18 }]}>
               Tilt down = correct · Tilt up = pass · or tap to start
+            </Text>
+          )}
+          {category && (
+            <Text
+              style={[styles.category, { bottom: insets.bottom + 18 }]}
+              numberOfLines={1}
+            >
+              {category}
             </Text>
           )}
           {showTimer && (
@@ -303,6 +315,18 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 16,
     color: 'rgba(255,255,255,0.8)',
+  },
+  category: {
+    position: 'absolute',
+    alignSelf: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(0,0,0,0.22)',
+    fontFamily: fonts.heavy,
+    fontSize: 18,
+    color: colors.white,
   },
   timer: {
     position: 'absolute',

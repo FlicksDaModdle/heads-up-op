@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { customDeckColors } from '../theme';
 import type { Deck, RoundSummary, Settings } from './types';
 
-import { dealOrder, updateSeen } from './words';
+import { dealMix, dealOrder, updateSeen } from './words';
 
 export { parseWords } from './words';
 
@@ -43,16 +43,40 @@ export async function addRound(round: RoundSummary): Promise<void> {
 
 type SeenMap = Record<string, string[]>;
 
+/** A dealt round: words in play order and, for a mix, each word's deck. */
+export type Dealt = { words: string[]; from?: Map<string, Deck> };
+
 /** The deck's words in play order, unseen ones first. */
-export async function dealWords(deck: Deck): Promise<string[]> {
+export async function dealWords(deck: Deck): Promise<Dealt> {
   const seen = await readJson<SeenMap>(SEEN_KEY, {});
-  return dealOrder(deck.words, new Set(seen[deck.id] ?? []));
+  if (deck.members) {
+    const cards = dealMix(deck.members, seen);
+    return {
+      words: cards.map((c) => c.word),
+      from: new Map(cards.map((c) => [c.word, c.deck])),
+    };
+  }
+  return { words: dealOrder(deck.words, new Set(seen[deck.id] ?? [])) };
 }
 
-/** Records the words a round showed, so the next rounds avoid them. */
-export async function markSeen(deck: Deck, shown: string[]): Promise<void> {
+/**
+ * Records the words a round showed, so the next rounds avoid them. Words
+ * from a mix are recorded against the deck they came from.
+ */
+export async function markSeen(
+  deck: Deck,
+  shown: string[],
+  from?: Map<string, Deck>,
+): Promise<void> {
   const seen = await readJson<SeenMap>(SEEN_KEY, {});
-  seen[deck.id] = updateSeen(deck.words, seen[deck.id] ?? [], shown);
+  const groups = new Map<Deck, string[]>();
+  for (const word of shown) {
+    const source = from?.get(word) ?? deck;
+    groups.set(source, [...(groups.get(source) ?? []), word]);
+  }
+  for (const [source, words] of groups) {
+    seen[source.id] = updateSeen(source.words, seen[source.id] ?? [], words);
+  }
   await writeJson(SEEN_KEY, seen);
 }
 

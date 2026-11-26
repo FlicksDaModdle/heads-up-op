@@ -109,6 +109,19 @@ Each item is described generically, followed by what this project does.
   **Edit** button, and can be deleted from the editor. They are stored only
   on the device.
 
+### Mixes (our addition)
+
+- Not taken from the commercial app. A **Mix It Up** section on the home
+  screen has two buttons. **Random Mix** plays words from every deck
+  (custom ones included). **Pick Decks** turns on a pick mode: tapping a deck
+  ticks it instead of opening it, and a bar at the bottom plays the mix once
+  two or more are ticked. Both open the usual deck panel first.
+- Each card is drawn from a deck chosen at random, so small decks turn up as
+  often as big ones; within a deck, unseen words still come first, and a
+  word in two decks is dealt once. The card shows its deck's name at the
+  bottom, the results list it under each word, and seen words are recorded
+  against the deck they came from.
+
 ## Branding
 
 - Name: **Forehead Frenzy**. Bundle/package ID `com.flicksdamoddle.foreheadFrenzy`

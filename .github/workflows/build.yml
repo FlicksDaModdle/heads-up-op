@@ -178,13 +178,18 @@ jobs:
           name: AltStore-source
           path: dist/altstore-source.json
 
-  # Every push to main becomes a GitHub release holding the .ipa, the .apk
-  # and the AltStore source. AltStore reads the source from the latest
+  # Every push to main, and any run started by hand (Actions -> Build -> Run
+  # workflow, on any branch), becomes a GitHub release holding the .ipa, the
+  # .apk and the AltStore source. AltStore reads the source from the latest
   # release: https://github.com/<owner>/<repo>/releases/latest/download/altstore-source.json
+  # Until a release exists that URL is GitHub's 404 page, which AltStore
+  # reports as "isn't in the correct format".
   release:
     name: Release & AltStore source
     needs: [android, ios]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -50,7 +50,8 @@ Add this source in AltStore (**Sources → +**) or SideStore:
 https://github.com/FlicksDaModdle/heads-up-op/releases/latest/download/altstore-source.json
 ```
 
-Every push to `main` builds the app, publishes a
+Every push to `main` (or a run started by hand from **Actions → Build → Run
+workflow**, on any branch) builds the app, publishes a
 [GitHub release](https://github.com/FlicksDaModdle/heads-up-op/releases) with
 the `.ipa` and `.apk`, and updates the source, so AltStore offers each new
 build as an update. AltStore signs the app with your own Apple ID, so no

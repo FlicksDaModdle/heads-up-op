@@ -19,6 +19,7 @@ import {
   addRound,
   customToDeck,
   dealWords,
+  fixLatestRound,
   markSeen,
   defaultSettings,
   loadCustomDecks,
@@ -176,6 +177,8 @@ export default function App() {
           categoryOf={categoryOf(route.dealt)}
           roundSeconds={settings.roundSeconds}
           haptics={settings.haptics}
+          tiltSensitivity={settings.tiltSensitivity}
+          tapAnswers={settings.tapAnswers}
           onQuit={() => go({ name: 'home' })}
           onFinish={(results) => finishRound(route.deck, route.dealt, results)}
         />
@@ -185,6 +188,10 @@ export default function App() {
           deck={route.deck}
           results={route.results}
           categoryOf={categoryOf(route.dealt)}
+          onFix={(results) => {
+            setRoute({ ...route, results });
+            fixLatestRound(results.filter((r) => r.correct).length).then(reload, () => {});
+          }}
           onPlayAgain={() => play(route.deck)}
           onHome={() => setRoute({ name: 'home' })}
         />

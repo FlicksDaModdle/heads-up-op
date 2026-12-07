@@ -67,7 +67,16 @@ Each item is described generically, followed by what this project does.
   "correct" label. Tilt the screen **up** (towards the ceiling) = pass: orange
   flash and a "pass" label. The phone must come back upright before the next
   tilt counts.
-- *Ours:* tap fallback too: right half = correct, left half = pass.
+- *Ours:* tap fallback too: right half = correct, left half = pass (can be
+  turned off in Settings, for players whose fingers touch the screen).
+- *Ours:* the tilt angle is read from the accelerometer relative to the pose
+  at the start of the round. Readings taken while the phone is jolted count
+  for less, a tilt must hold for a couple of samples before it fires, and
+  the neutral pose slowly follows the player's posture. Sensitivity is
+  Low / Normal / High (about 50 / 40 / 30 degrees).
+- *Ours:* the score is shown top right; a pause button (top left) stops the
+  clock, as does leaving the app, and Resume restarts with a 3-2-1. "End
+  Round" from the pause screen goes to the results.
 - Last 5 seconds: the timer is emphasised (ours: it turns yellow and grows, with
   a light haptic each second).
 - When time runs out, a full-card "time's up" screen shows for about 1.5 s,
@@ -79,12 +88,15 @@ Each item is described generically, followed by what this project does.
   highlighted and passed words dimmed. Actions: play the same deck again, or
   go back to the decks.
 - *Ours:* the round is also saved to **Recent rounds** on the home screen.
+  Tapping a word flips it between guessed and passed, for when the tilt
+  misread a card; the score and Recent rounds update.
 
 ### Settings
 
 - *Observed:* a panel with the player's online profile and a toggle for
   recording the guesser on camera.
-- *Ours (for now):* round length (30/60/90/120 s) and a toggle for haptics.
+- *Ours (for now):* round length (30/60/90/120 s), tilt sensitivity, and
+  toggles for tap-to-answer, sound and haptics.
   No accounts. Camera recording is a possible later feature and must be
   opt-in.
 

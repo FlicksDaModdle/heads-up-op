@@ -1,0 +1,24 @@
+{
+  "name": "Forehead Frenzy",
+  "identifier": "com.flicksdamoddle.foreheadFrenzy.source",
+  "subtitle": "The phone-on-your-forehead party game",
+  "description": "Builds of Forehead Frenzy, made automatically from the main branch of github.com/FlicksDaModdle/heads-up-op.",
+  "iconURL": "https://raw.githubusercontent.com/FlicksDaModdle/heads-up-op/main/assets/icon.png",
+  "website": "https://github.com/FlicksDaModdle/heads-up-op",
+  "tintColor": "#1E8EF5",
+  "featuredApps": ["com.flicksdamoddle.foreheadFrenzy"],
+  "apps": [
+    {
+      "name": "Forehead Frenzy",
+      "bundleIdentifier": "com.flicksdamoddle.foreheadFrenzy",
+      "developerName": "FlicksDaModdle",
+      "subtitle": "Tilt to guess the word on your forehead",
+      "localizedDescription": "Hold the phone to your forehead while your friends shout clues. Tilt down when you get it, tilt up to pass.\n\n• 80+ decks, plus your own\n• Random Mix and pick-your-own deck mixes\n• Adjustable round length and tilt sensitivity\n• Free and open source",
+      "iconURL": "https://raw.githubusercontent.com/FlicksDaModdle/heads-up-op/main/assets/icon.png",
+      "tintColor": "#1E8EF5",
+      "category": "games",
+      "screenshots": []
+    }
+  ],
+  "news": []
+}

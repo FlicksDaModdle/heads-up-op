@@ -13,7 +13,13 @@ const CUSTOM_KEY = 'customDecks';
 const SEEN_KEY = 'seenWords';
 const MAX_HISTORY = 10;
 
-export const defaultSettings: Settings = { roundSeconds: 60, haptics: true, sound: true };
+export const defaultSettings: Settings = {
+  roundSeconds: 60,
+  haptics: true,
+  sound: true,
+  tiltSensitivity: 'normal',
+  tapAnswers: true,
+};
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
   try {
@@ -39,6 +45,12 @@ export const loadHistory = () => readJson<RoundSummary[]>(HISTORY_KEY, []);
 export async function addRound(round: RoundSummary): Promise<void> {
   const history = await loadHistory();
   await writeJson(HISTORY_KEY, [round, ...history].slice(0, MAX_HISTORY));
+}
+
+/** Corrects the score of the round just played (after fixing a misread). */
+export async function fixLatestRound(score: number): Promise<void> {
+  const [latest, ...rest] = await loadHistory();
+  if (latest) await writeJson(HISTORY_KEY, [{ ...latest, score }, ...rest]);
 }
 
 type SeenMap = Record<string, string[]>;

@@ -4,6 +4,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { Accelerometer } from 'expo-sensors';
 import { useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   Platform,
   Pressable,
   StyleSheet,
@@ -14,14 +15,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { StripedCard } from '../components/ui';
+import { PlayButton, StripedCard } from '../components/ui';
 import { fitText, LINE_HEIGHT } from '../game/fitText';
-import { TiltDetector } from '../game/tilt';
+import { TiltDetector, tiltPresets, type TiltSensitivity } from '../game/tilt';
 import type { CardResult, Deck } from '../game/types';
 import { play } from '../sound';
 import { colors, fonts } from '../theme';
 
-type Phase = 'ready' | 'countdown' | 'playing' | 'feedback' | 'timesUp';
+type Phase = 'ready' | 'countdown' | 'playing' | 'feedback' | 'paused' | 'timesUp';
 
 const COUNTDOWN_FROM = 3;
 const WARN_FROM = 5;
@@ -34,6 +35,8 @@ export function GameScreen({
   categoryOf,
   roundSeconds,
   haptics,
+  tiltSensitivity,
+  tapAnswers,
   onQuit,
   onFinish,
 }: {
@@ -44,6 +47,9 @@ export function GameScreen({
   categoryOf?: (word: string) => string | undefined;
   roundSeconds: number;
   haptics: boolean;
+  tiltSensitivity: TiltSensitivity;
+  /** Whether taps answer during a round (a tap always starts one). */
+  tapAnswers: boolean;
   onQuit: () => void;
   onFinish: (results: CardResult[]) => void;
 }) {
@@ -54,12 +60,15 @@ export function GameScreen({
   const [secondsLeft, setSecondsLeft] = useState(roundSeconds);
   const [index, setIndex] = useState(0);
   const [lastCorrect, setLastCorrect] = useState(false);
+  const [score, setScore] = useState(0);
 
   // Mirrors of state for timer and sensor callbacks.
   const phaseRef = useRef<Phase>('ready');
   const indexRef = useRef(0);
   const results = useRef<CardResult[]>([]);
-  const detector = useRef(new TiltDetector());
+  const detector = useRef(new TiltDetector(tiltPresets[tiltSensitivity]));
+  /** Seconds left; kept across a pause. */
+  const secondsRef = useRef(roundSeconds);
   const clock = useRef<ReturnType<typeof setInterval> | null>(null);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finished = useRef(false);
@@ -105,9 +114,8 @@ export function GameScreen({
     play('go');
     buzz(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
     go('playing');
-    let left = roundSeconds;
     clock.current = setInterval(() => {
-      left -= 1;
+      const left = (secondsRef.current -= 1);
       setSecondsLeft(left);
       if (left <= 0) timeUp();
       else if (left <= WARN_FROM) {
@@ -118,7 +126,7 @@ export function GameScreen({
   };
 
   const startCountdown = () => {
-    if (phaseRef.current !== 'ready') return;
+    if (phaseRef.current !== 'ready' && phaseRef.current !== 'paused') return;
     go('countdown');
     let n = COUNTDOWN_FROM;
     setCountdown(n);
@@ -144,17 +152,35 @@ export function GameScreen({
         : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
     );
     results.current.push({ word: words[indexRef.current], correct });
+    if (correct) setScore((n) => n + 1);
     setLastCorrect(correct);
     go('feedback');
-    pending.current = setTimeout(() => {
-      if (indexRef.current + 1 >= words.length) {
-        finish();
-        return;
-      }
-      indexRef.current += 1;
-      setIndex(indexRef.current);
-      go('playing');
-    }, FEEDBACK_MS);
+    pending.current = setTimeout(nextCard, FEEDBACK_MS);
+  };
+
+  /** Moves past the answered card; false when the deck ran out. */
+  const advance = () => {
+    if (indexRef.current + 1 >= words.length) {
+      finish();
+      return false;
+    }
+    indexRef.current += 1;
+    setIndex(indexRef.current);
+    return true;
+  };
+
+  const nextCard = () => {
+    if (advance()) go('playing');
+  };
+
+  /** Stops the clock; Resume runs a short countdown, then carries on. */
+  const pause = () => {
+    const p = phaseRef.current;
+    if (p !== 'countdown' && p !== 'playing' && p !== 'feedback') return;
+    stopTimers();
+    // A card mid-feedback was already answered; skip ahead to the next one.
+    if (p === 'feedback' && !advance()) return;
+    go('paused');
   };
 
   // Keep the screen on during a round. Errors are ignored: on the web the
@@ -169,6 +195,16 @@ export function GameScreen({
   // The app shell rotates to landscape before this screen mounts and back
   // to portrait after it; here we only stop the clock if the round is left.
   useEffect(() => stopTimers, []);
+
+  // A call, notification or app switch pauses the round.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') pause();
+    });
+    return () => sub.remove();
+    // pause reads refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Tilt input. iOS reports every axis with the opposite sign to Android.
   useEffect(() => {
@@ -196,7 +232,7 @@ export function GameScreen({
   const boxH = Math.max(60, height - padV * 2);
   const onTap = (e: GestureResponderEvent) => {
     if (phaseRef.current === 'ready') startCountdown();
-    else if (phaseRef.current === 'playing') answer(e.nativeEvent.pageX > width / 2);
+    else if (phaseRef.current === 'playing' && tapAnswers) answer(e.nativeEvent.pageX > width / 2);
   };
 
   const cardColor =
@@ -247,6 +283,7 @@ export function GameScreen({
             {phase === 'playing' && big(words[index], 110)}
             {phase === 'feedback' && big(lastCorrect ? 'Correct!' : 'Pass', 120)}
             {phase === 'timesUp' && big("Time's Up!", 120)}
+            {phase === 'paused' && big('Paused', 120)}
           </View>
           {phase === 'countdown' && (
             <Text style={[styles.getReady, { top: insets.top + 16 }]}>Get Ready!</Text>
@@ -269,17 +306,40 @@ export function GameScreen({
               {clockText}
             </Text>
           )}
+          {showTimer && (
+            <View
+              style={[styles.score, { top: insets.top + 14, right: insets.right + 16 }]}
+              accessibilityLabel={`${score} correct`}
+            >
+              <Ionicons name="checkmark-circle" size={24} color={colors.white} />
+              <Text style={styles.scoreText}>{score}</Text>
+            </View>
+          )}
+          {phase === 'paused' && (
+            <View style={[styles.pauseActions, { bottom: insets.bottom + 20 }]}>
+              <Pressable
+                onPress={() => (results.current.length > 0 ? finish() : onQuit())}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.quitButton, { opacity: pressed ? 0.7 : 1 }]}
+              >
+                <Text style={styles.quitText}>End Round</Text>
+              </Pressable>
+              <PlayButton label="Resume" onPress={startCountdown} />
+            </View>
+          )}
         </StripedCard>
       </Pressable>
-      <Pressable
-        onPress={onQuit}
-        style={[styles.quit, { top: insets.top + 14, left: insets.left + 16 }]}
-        accessibilityRole="button"
-        accessibilityLabel="Quit round"
-        hitSlop={10}
-      >
-        <Ionicons name="close" size={28} color={colors.white} />
-      </Pressable>
+      {phase !== 'paused' && phase !== 'timesUp' && (
+        <Pressable
+          onPress={phase === 'ready' ? onQuit : pause}
+          style={[styles.quit, { top: insets.top + 14, left: insets.left + 16 }]}
+          accessibilityRole="button"
+          accessibilityLabel={phase === 'ready' ? 'Quit round' : 'Pause round'}
+          hitSlop={10}
+        >
+          <Ionicons name={phase === 'ready' ? 'close' : 'pause'} size={26} color={colors.white} />
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -335,6 +395,33 @@ const styles = StyleSheet.create({
     fontSize: 30,
     color: colors.white,
   },
+  score: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.22)',
+  },
+  scoreText: { fontFamily: fonts.black, fontSize: 24, color: colors.white },
+  pauseActions: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  quitButton: {
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 3,
+    borderColor: colors.white,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+  },
+  quitText: { fontFamily: fonts.black, fontSize: 20, color: colors.white },
   timerWarn: { color: colors.yellow, fontSize: 38 },
   quit: {
     position: 'absolute',

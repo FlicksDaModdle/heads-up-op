@@ -89,6 +89,8 @@ jobs:
           SCHEME="$(basename "$WORKSPACE" .xcworkspace)"
           xcodebuild             -workspace "$WORKSPACE"             -scheme "$SCHEME"             -configuration Release             -sdk iphoneos             -destination generic/platform=iOS             -derivedDataPath build             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""             build | tail -n 40
           APP_PATH="$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)"
+          # A build number that rises with every run, so AltStore sees updates.
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" "$APP_PATH/Info.plist"
           echo "APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
           echo "APP_NAME=$(basename "$APP_PATH")" >> "$GITHUB_ENV"
 
@@ -97,6 +99,23 @@ jobs:
           mkdir -p dist/Payload
           cp -R "$APP_PATH" dist/Payload/
           cd dist && zip -qry ForeheadFrenzy-unsigned.ipa Payload
+
+      # Points at the release that the release job publishes for this run
+      # (main only); on other branches the file is just a preview.
+      - name: Write AltStore source
+        run: |
+          set -euo pipefail
+          SUBJECT="$(git log -1 --format=%s)"
+          if [[ "$SUBJECT" == "Merge pull request"* ]]; then
+            NOTES="$(git log -1 --format=%b | sed '/^$/d' | head -1)"
+          else
+            NOTES="$SUBJECT"
+          fi
+          python3 tool/make_altstore_source.py \
+            --ipa dist/ForeheadFrenzy-unsigned.ipa \
+            --download-url "https://github.com/${{ github.repository }}/releases/download/build-${{ github.run_number }}/ForeheadFrenzy-unsigned.ipa" \
+            --notes "$NOTES" \
+            --out dist/altstore-source.json
 
       # Runs only when the signing secrets are set (see README).
       - name: Sign .ipa with your certificate
@@ -153,3 +172,39 @@ jobs:
         with:
           name: ForeheadFrenzy-iOS
           path: dist/*.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AltStore-source
+          path: dist/altstore-source.json
+
+  # Every push to main becomes a GitHub release holding the .ipa, the .apk
+  # and the AltStore source. AltStore reads the source from the latest
+  # release: https://github.com/<owner>/<repo>/releases/latest/download/altstore-source.json
+  release:
+    name: Release & AltStore source
+    needs: [android, ios]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(jq -r '.apps[0].versions[0].version' dist/altstore-source.json)"
+          NOTES="$(jq -r '.apps[0].versions[0].localizedDescription' dist/altstore-source.json)"
+          gh release create "build-${{ github.run_number }}" \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "Forehead Frenzy $VERSION (build ${{ github.run_number }})" \
+            --notes "$NOTES" \
+            dist/ForeheadFrenzy-unsigned.ipa \
+            dist/ForeheadFrenzy.apk \
+            dist/altstore-source.json

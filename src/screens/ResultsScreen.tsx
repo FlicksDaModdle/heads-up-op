@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PlayButton, SquareIconButton } from '../components/ui';
@@ -12,6 +12,7 @@ export function ResultsScreen({
   deck,
   results,
   categoryOf,
+  onFix,
   onPlayAgain,
   onHome,
 }: {
@@ -19,6 +20,8 @@ export function ResultsScreen({
   results: CardResult[];
   /** For a mix: the deck each word came from. */
   categoryOf?: (word: string) => string | undefined;
+  /** Called with the results after the player flips a word. */
+  onFix: (results: CardResult[]) => void;
   onPlayAgain: () => void;
   onHome: () => void;
 }) {
@@ -39,8 +42,20 @@ export function ResultsScreen({
       </View>
       <ScrollView style={styles.list} contentContainerStyle={{ paddingVertical: 10 }}>
         {results.length === 0 && <Text style={styles.empty}>No cards played</Text>}
+        {results.length > 0 && (
+          <Text style={styles.fixHint}>Tilt misread? Tap a word to flip it.</Text>
+        )}
         {results.map((r, i) => (
-          <View key={i} style={styles.item}>
+          <Pressable
+            key={i}
+            onPress={() => {
+              play('tap');
+              onFix(results.map((x, j) => (j === i ? { ...x, correct: !x.correct } : x)));
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${r.word}, ${r.correct ? 'correct' : 'passed'}. Tap to flip.`}
+            style={({ pressed }) => [styles.item, { opacity: pressed ? 0.7 : 1 }]}
+          >
             <Ionicons
               name={r.correct ? 'checkmark-circle' : 'close-circle'}
               size={26}
@@ -48,7 +63,7 @@ export function ResultsScreen({
             />
             <Text style={[styles.word, !r.correct && styles.missed]}>{r.word}</Text>
             {categoryOf && <Text style={styles.category}>{categoryOf(r.word)}</Text>}
-          </View>
+          </Pressable>
         ))}
       </ScrollView>
       <View style={[styles.actions, { paddingBottom: insets.bottom + 16 }]}>
@@ -94,6 +109,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
   word: { fontFamily: fonts.black, fontSize: 21, color: colors.white, flex: 1 },
+  fixHint: {
+    fontFamily: fonts.bold,
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.8)',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
   category: { fontFamily: fonts.bold, fontSize: 14, color: 'rgba(255,255,255,0.7)' },
   missed: { color: 'rgba(255,255,255,0.45)', fontFamily: fonts.bold },
   actions: {

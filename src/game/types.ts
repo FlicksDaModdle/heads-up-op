@@ -1,3 +1,5 @@
+import type { TiltSensitivity } from './tilt';
+
 export type Deck = {
   id: string;
   name: string;
@@ -32,4 +34,7 @@ export type Settings = {
   roundSeconds: number;
   haptics: boolean;
   sound: boolean;
+  tiltSensitivity: TiltSensitivity;
+  /** Whether taps answer during a round (they always start one). */
+  tapAnswers: boolean;
 };

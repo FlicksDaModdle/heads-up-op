@@ -5,12 +5,12 @@ import { test } from 'node:test';
 
 import { builtInDecks } from '../src/game/decks.ts';
 import { moreDecks } from '../src/game/moreDecks.ts';
-import { TiltDetector } from '../src/game/tilt.ts';
+import { TiltDetector, tiltPresets } from '../src/game/tilt.ts';
 import { pickedMix, randomMix } from '../src/game/mix.ts';
 import { dealMix, dealOrder, MIX_LIMIT, parseWords, shuffle, updateSeen } from '../src/game/words.ts';
 
-// No smoothing, so each sample maps directly to the filtered value.
-const detector = () => new TiltDetector({ smoothing: 1 });
+// No smoothing, drift or dwell, so each sample maps directly to the result.
+const detector = () => new TiltDetector({ smoothing: 1, dwell: 1, drift: 0 });
 
 /** Feeds a sample for the phone pitched `deg` degrees (negative = screen down). */
 const at = (d: TiltDetector, deg: number, g = 1) => {
@@ -68,11 +68,57 @@ test('calibration makes tilts relative to how the phone is held', () => {
   assert.equal(at(d, 65), 'pass');
 });
 
-test('shaking (stronger or weaker g) does not change the angle', () => {
+test('a steady push (gravity reads stronger or weaker) does not change the angle', () => {
   const d = detector();
-  at(d, 0, 1.6);
-  assert.equal(at(d, -20, 1.8), null);
-  assert.equal(at(d, -45, 0.6), 'correct');
+  at(d, 0, 1.1);
+  assert.equal(at(d, -20, 1.12), null);
+  assert.equal(at(d, -45, 0.9), 'correct');
+});
+
+test('jolts are trusted less than steady readings', () => {
+  const d = detector();
+  at(d, 0);
+  // Hard knocks pointing "down" barely move the angle...
+  for (let i = 0; i < 3; i++) assert.equal(at(d, -60, 1.9), null);
+  assert.ok(Math.abs(d.angle!) < 30, `angle ${d.angle}`);
+  // ...but the same tilt once the phone is steady fires straight away.
+  assert.equal(at(d, -60), 'correct');
+});
+
+test('a tilt has to be held for the dwell before it fires', () => {
+  const d = new TiltDetector({ smoothing: 1, drift: 0, dwell: 3 });
+  at(d, 0);
+  assert.equal(at(d, -50), null);
+  assert.equal(at(d, -50), null);
+  assert.equal(at(d, -50), 'correct');
+  at(d, 0);
+  // Dipping back under the trigger restarts the count.
+  assert.equal(at(d, 50), null);
+  assert.equal(at(d, 30), null);
+  assert.equal(at(d, 50), null);
+  assert.equal(at(d, 50), null);
+  assert.equal(at(d, 50), 'pass');
+});
+
+test('the baseline follows a slow change in resting posture', () => {
+  const d = new TiltDetector({ smoothing: 1, dwell: 1, drift: 0.05 });
+  at(d, 0);
+  d.calibrate();
+  // The player slowly settles 12 degrees tipped back over a few seconds.
+  for (let i = 0; i < 200; i++) at(d, 12);
+  // A 35-degree nod down from there (absolute -23) is now short of 40...
+  assert.equal(at(d, -23), null);
+  at(d, 12);
+  // ...while 45 down from their pose fires.
+  assert.equal(at(d, -33), 'correct');
+});
+
+test('sensitivity presets go from hardest to easiest', () => {
+  assert.ok(tiltPresets.low.trigger > tiltPresets.normal.trigger);
+  assert.ok(tiltPresets.normal.trigger > tiltPresets.high.trigger);
+  const easy = new TiltDetector({ ...tiltPresets.high, smoothing: 1, dwell: 1 });
+  at(easy, 0);
+  assert.equal(at(easy, -32), 'correct');
 });
 
 test('a phone lying flat cannot be calibrated as neutral', () => {
